@@ -25,6 +25,7 @@ Use the live Open Brewery DB documentation and contribution guidance as the fina
 - Entries outside the declared geographic boundary.
 - Suppliers, distributors, wholesalers, equipment vendors, event companies, and membership organizations.
 - Homebrewers and private/noncommercial clubs unless current policy explicitly includes them.
+- Meaderies: producers that make only mead. Watch for them in cider and wine license classes (for example New Jersey's Cidery and Meadery class) and the TTB wine producer list. A brewery or cidery that also makes mead is still eligible as a brewery or cidery.
 - Licensed breweries that appear to operate from a private home or residence, except farm breweries. See [home-based breweries](#home-based-breweries).
 - Duplicate administrative/license entries for one physical operation.
 - Leads with no reliable evidence of an eligible operation or location.

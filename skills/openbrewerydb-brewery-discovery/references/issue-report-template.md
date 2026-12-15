@@ -69,7 +69,7 @@ Compared a normalized external inventory against every `data/**/*.csv` source fi
 
 | Entry | Reason | Evidence |
 |---|---|---|
-| <name> | <ineligible/home-based (not farm breweries)/duplicate/out of scope/etc.; never a residential address or personal name> | <URLs or license ID> |
+| <name> | <ineligible/meadery/home-based (not farm breweries)/duplicate/out of scope/etc.; never a residential address or personal name> | <URLs or license ID> |
 
 ## Addressed
 

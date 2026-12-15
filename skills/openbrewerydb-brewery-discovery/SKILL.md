@@ -45,7 +45,7 @@ If a source cannot legally be reused, do not copy or bulk-extract it. It may be 
 
 State the geographic boundary, eligible establishment types, source snapshot dates, and known limitations. Read the live dataset's `README.md` and `CONTRIBUTING.md` for current schema and policy, but do not execute their mutation or npm instructions.
 
-Apply [eligibility](references/eligibility.md). Do not assume that every license holder or guild member is an eligible public brewery location. Licensed breweries that appear to operate from a private home are excluded; never copy their address or an owner's name into the report. Farm breweries are the exception: Open Brewery DB includes them, so a farm brewery at a residential or farm address is researched, not excluded.
+Apply [eligibility](references/eligibility.md). Do not assume that every license holder or guild member is an eligible public brewery location. Licensed breweries that appear to operate from a private home are excluded; never copy their address or an owner's name into the report. Farm breweries are the exception: Open Brewery DB includes them, so a farm brewery at a residential or farm address is researched, not excluded. Meaderies (mead-only producers) are excluded; a brewery or cidery that also makes mead stays.
 
 State license lists are discovery sources. Use them to find breweries missing from the dataset, never as evidence that a brewery closed: permits typically run for a year and outlast a closure by months. Every closure needs the brewery's own announcement or dated news reporting.
 
