@@ -1,5 +1,7 @@
 # Source selection
 
+For US states, begin with the [State Data Sources](https://github.com/alexjustesen/obdb-skills/wiki/State-Data-Sources) wiki page, which records each state's official licensing source, license classes, coverage gaps, closure leads, and corroborating lists with reuse terms. Verify each entry against the live source before relying on it, and report any entry that is stale or wrong so the page can be corrected.
+
 Evaluate every external inventory before comparison. Record the publisher, URL, jurisdiction/scope, publication or update date, retrieval date, licensing terms, and known omissions.
 
 ## Authority
