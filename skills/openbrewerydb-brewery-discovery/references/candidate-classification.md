@@ -9,6 +9,8 @@ The comparison helper provides triage signals. A human-readable classification r
 - Treat taprooms, production facilities, brewpubs, and food-hall locations separately when they have distinct public addresses.
 - Legal company names, licensees, and customer-facing brewery names may differ. Record aliases and explain the relationship.
 - A low helper score is not proof of absence; a high score is not proof of identity.
+- Review every match, including `likely_match` results and matches to open records. An open record at the same address can be a sibling location, a successor business, or a namesake; a closed record can be a reopening or a new business.
+- Website-less sources (most regulator lists) match on names and addresses only. Treat their `possible_match` and `unmatched_external` rows as research leads: check trade names, prior names, and nearby addresses before calling anything missing.
 
 ## Report categories
 
@@ -54,4 +56,4 @@ Only report confidence alongside reasons and evidence. Keep medium/low findings 
 
 ## Reverse comparison
 
-A dataset record absent from the external list is not automatically stale or closed. First test whether the external source excludes nonmembers, certain license classes, new openings, closed businesses, border localities, or additional locations. Classify reverse-only records as `Status verification`, `Exclusions`, or `Addressed` after research; never recommend deletion from absence alone.
+A dataset record absent from the external list is not automatically stale or closed. State permits run for a year and outlast closures by months, so a license list is neither proof of operation nor, by omission, proof of closure; confirm any closure with the brewery's own posts or dated news. First test whether the external source excludes nonmembers, certain license classes, new openings, closed businesses, border localities, or additional locations. Classify reverse-only records as `Status verification`, `Exclusions`, or `Addressed` after research; never recommend deletion from absence alone.

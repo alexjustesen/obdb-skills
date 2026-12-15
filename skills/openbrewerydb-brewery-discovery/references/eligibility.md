@@ -24,6 +24,7 @@ Use the live Open Brewery DB documentation and contribution guidance as the fina
 - Entries outside the declared geographic boundary.
 - Suppliers, distributors, wholesalers, equipment vendors, event companies, and membership organizations.
 - Homebrewers and private/noncommercial clubs unless current policy explicitly includes them.
+- Licensed breweries that appear to operate from a private home or residence. See [home-based breweries](#home-based-breweries).
 - Duplicate administrative/license entries for one physical operation.
 - Leads with no reliable evidence of an eligible operation or location.
 - Records whose source cannot be lawfully reused, when no independent permitted evidence can verify the candidate.
@@ -40,3 +41,19 @@ For each non-obvious candidate, record:
 - Inclusion or exclusion rationale and confidence.
 
 Do not turn uncertainty into a missing-brewery claim. Put unresolved eligibility in `Status verification`; put confirmed ineligible or out-of-scope entries in `Exclusions`.
+
+## Home-based breweries
+
+Some licensed breweries operate from the owner's home. Connecticut testing found three in one state list. Exclude them even when the license is active.
+
+Signs a premises is a home:
+
+- The licensed address is a house on a residential street, with no commercial building.
+- There is no taproom, public hours, retail, or tours, and the brewery's own site gives no visiting address.
+- The license address matches the owner's mailing address.
+
+Handling:
+
+- List the entry under `Exclusions` with the reason "home-based" and the source's license or record ID. Do not include the street address or any person's name, in the report or in any issue text.
+- If an existing dataset record appears to be home-based, report it under `Status verification` without the address and say that a maintainer should decide privately whether to clear the address or remove the record.
+- If the brewery later opens a public taproom, it becomes eligible at the taproom's address.

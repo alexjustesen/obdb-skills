@@ -15,13 +15,26 @@ from urllib.parse import urlsplit
 
 
 NAME_SUFFIXES = re.compile(
-    r"\b(?:brewing company|brewing co|brew co|beer company|beer co|brewing|brewery|llc|inc|ltd)\b"
+    r"\b(?:brewing company|brewing co|brew co|beer company|beer co|brewing|brewery|company|co|llc|inc|ltd|the|and)\b"
 )
+# Street-address tokens normalized so "12 Main Street, Suite 4" and "12 Main St" agree.
+STREET_TOKENS = {
+    "street": "st", "avenue": "ave", "av": "ave", "road": "rd", "drive": "dr", "lane": "ln",
+    "boulevard": "blvd", "place": "pl", "court": "ct", "circle": "cir", "highway": "hwy",
+    "route": "rte", "rt": "rte", "turnpike": "tpke", "tpk": "tpke", "parkway": "pkwy",
+    "terrace": "ter", "square": "sq", "north": "n", "south": "s", "east": "e", "west": "w",
+    "northeast": "ne", "northwest": "nw", "southeast": "se", "southwest": "sw",
+}
+UNIT_TOKENS = {"suite", "ste", "unit", "apt", "bldg", "building", "fl", "floor", "rm", "room", "no"}
+PO_BOX = re.compile(r"\b(?:p\s*o|post office)\s*box\b")
+US_POSTAL = re.compile(r"^(\d{5})(?:\s*\d{4})?$")
 SPACE = re.compile(r"\s+")
 NON_ALNUM = re.compile(r"[^a-z0-9]+")
 FIELD_ALIASES = {
     "id": ("id",),
     "name": ("name", "brewery_name"),
+    "alternate_name": ("alternate_name", "trade_name", "dba", "dba_name", "legal_name"),
+    "brewery_type": ("brewery_type",),
     "website_url": ("website_url", "website", "url"),
     "address_1": ("address_1", "address", "street", "street_address"),
     "address_2": ("address_2",),
@@ -47,6 +60,28 @@ def name_key(value: str | None) -> str:
     return without_suffixes or normalized
 
 
+def street_key(value: str | None) -> str:
+    """Normalize street suffixes and drop unit designators with their value."""
+    tokens = text(value).split()
+    kept: list[str] = []
+    skip_next = False
+    for token in tokens:
+        if skip_next:
+            skip_next = False
+            continue
+        if token in UNIT_TOKENS:
+            skip_next = True
+            continue
+        kept.append(STREET_TOKENS.get(token, token))
+    return " ".join(kept)
+
+
+def postal_key(value: str | None) -> str:
+    normalized = text(value)
+    match = US_POSTAL.match(normalized)
+    return match.group(1) if match else normalized
+
+
 def website_key(value: str | None) -> str:
     value = (value or "").strip().casefold()
     if not value:
@@ -68,20 +103,28 @@ def first(row: dict[str, str], field: str) -> str:
 def normalize_row(row: dict[str, str], source_file: str, row_number: int) -> dict[str, object]:
     raw = {field: first(row, field) for field in FIELD_ALIASES}
     address_parts = [raw[field] for field in ("address_1", "address_2", "address_3") if raw[field]]
-    location_parts = [raw[field] for field in ("city", "state_province", "postal_code", "country") if raw[field]]
+    street = street_key(" ".join(address_parts))
+    location = [text(raw[field]) for field in ("city", "state_province") if raw[field]]
+    location += [postal_key(raw["postal_code"])] if raw["postal_code"] else []
+    location += [text(raw["country"])] if raw["country"] else []
+    names = [name_key(raw["name"])]
+    if raw["alternate_name"]:
+        names.append(name_key(raw["alternate_name"]))
     return {
         "record": raw,
         "source_file": source_file,
         "row_number": row_number,
         "keys": {
-            "name": name_key(raw["name"]),
+            "name": names[0],
+            "names": names,
             "website": website_key(raw["website_url"]),
-            "street": text(" ".join(address_parts)),
+            "street": street,
+            "po_box": bool(PO_BOX.search(text(" ".join(address_parts)))),
             "city": text(raw["city"]),
             "region": text(raw["state_province"]),
-            "postal_code": text(raw["postal_code"]),
+            "postal_code": postal_key(raw["postal_code"]),
             "country": text(raw["country"]),
-            "full_address": text(" ".join(address_parts + location_parts)),
+            "full_address": " ".join([street] + location) if street else "",
         },
     }
 
@@ -116,8 +159,10 @@ def compare(external: dict[str, object], dataset: dict[str, object]) -> tuple[fl
     reasons: list[str] = []
     score = 0.0
 
-    name_similarity = SequenceMatcher(None, str(left["name"]), str(right["name"])).ratio()
-    if agreement(str(left["name"]), str(right["name"])):
+    name_pairs = [(a, b) for a in left["names"] for b in right["names"]]  # type: ignore[union-attr]
+    exact_name = any(agreement(str(a), str(b)) for a, b in name_pairs)
+    name_similarity = max(SequenceMatcher(None, str(a), str(b)).ratio() for a, b in name_pairs)
+    if exact_name:
         score += 0.48
         reasons.append("normalized name exact")
     elif name_similarity >= 0.9:
@@ -165,6 +210,28 @@ def represents_location(external: dict[str, object], dataset: dict[str, object])
     if agreement(str(left["street"]), str(right["street"])) and agreement(str(left["city"]), str(right["city"])) and agreement(str(left["region"]), str(right["region"])):
         return True
     return False
+
+
+def review_flags(external: dict[str, object], dataset: dict[str, object] | None) -> list[str]:
+    """Reasons a reviewer should look harder; every match is reviewed regardless."""
+    left = external["keys"]
+    assert isinstance(left, dict)
+    flags: list[str] = []
+    if not left["website"]:
+        flags.append("external record has no website; identity rests on name and address only")
+    if left["po_box"]:
+        flags.append("external address is a PO box; find the public premises")
+    if dataset is not None:
+        right = dataset["keys"]
+        record = dataset["record"]
+        assert isinstance(right, dict) and isinstance(record, dict)
+        if text(str(record.get("brewery_type", ""))) == "closed":
+            flags.append("matched dataset record is closed; check for a reopening or a new business at the address")
+        else:
+            flags.append("matched dataset record is open; confirm it is the same operation, not a sibling or successor")
+        if not agreement(str(left["street"]), str(right["street"])):
+            flags.append("street address differs or is missing")
+    return flags
 
 
 def public_record(record: dict[str, object]) -> dict[str, object]:
@@ -270,12 +337,15 @@ def main() -> int:
             {
                 "external": public_record(external_record),
                 "classification": classification,
+                "review_required": True,
+                "review_flags": review_flags(external_record, dataset[matches[0][2]] if matches else None),
                 "top_confidence": confidence(top_score) if matches else "none",
                 "matches": [
                     {
                         "score": round(score, 4),
                         "confidence": confidence(score),
                         "reasons": reasons,
+                        "flags": review_flags(external_record, dataset[index]),
                         "dataset": public_record(dataset[index]),
                     }
                     for score, reasons, index in matches[: args.max_matches]
@@ -288,21 +358,35 @@ def main() -> int:
         for index, record in enumerate(dataset)
         if index not in represented_dataset_indexes and in_reverse_scope(record, external, args.reverse_scope)
     ]
+    with_website = sum(1 for record in external if record["keys"]["website"])  # type: ignore[index]
+    website_share = with_website / len(external)
+    notes = [
+        "Scores are triage signals, not identity or eligibility decisions.",
+        "Every match requires human review, including likely matches and matches to open records.",
+        "Reverse unmatched records may reflect external-source scope and are not deletion recommendations.",
+        "Reverse results use exact country/region/city tuples and the selected reverse scope.",
+    ]
+    if website_share < 0.5:
+        notes.append(
+            "Most external records have no website, so matching relies on names and addresses. "
+            "Expect few high-confidence matches and review possible matches and unmatched records closely."
+        )
     result = {
         "meta": {
             "inventory_csv": str(inventory_path),
             "dataset_root": str(dataset_root),
             "source_csv_count": len(source_paths),
             "external_record_count": len(external),
+            "external_with_website_count": with_website,
             "dataset_record_count": len(dataset),
             "candidate_threshold": args.candidate_threshold,
             "reverse_threshold": args.reverse_threshold,
             "reverse_scope": args.reverse_scope,
-            "notes": [
-                "Scores are triage signals, not identity or eligibility decisions.",
-                "Reverse unmatched records may reflect external-source scope and are not deletion recommendations.",
-                "Reverse results use exact country/region/city tuples and the selected reverse scope.",
-            ],
+            "classification_counts": {
+                label: sum(1 for item in external_candidates if item["classification"] == label)
+                for label in ("likely_match", "possible_match", "unmatched_external")
+            },
+            "notes": notes,
         },
         "external_candidates": external_candidates,
         "reverse_unmatched_dataset_records": reverse_unmatched,
