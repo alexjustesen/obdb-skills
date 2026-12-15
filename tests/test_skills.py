@@ -163,6 +163,39 @@ class HelperTests(unittest.TestCase):
             self.assertIn(message, completed.stderr)
             self.assertNotIn("Traceback", completed.stderr)
 
+    def test_discovery_matches_website_less_rows_and_requires_review(self):
+        script = SKILLS / "openbrewerydb-brewery-discovery" / "scripts" / "compare_inventory.py"
+        header = "id,name,brewery_type,address_1,address_2,address_3,city,state_province,postal_code,country,phone,website_url,longitude,latitude\n"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data = root / "dataset" / "data" / "united-states"
+            data.mkdir(parents=True)
+            (data / "connecticut.csv").write_text(
+                header
+                + "c-1,Hop Hill Brewing Co,micro,12 Main St,,,Somers,Connecticut,06071,United States,,https://hophill.example,,\n"
+                + "c-2,Old Mill Brewery,closed,40 Mill Road,,,Enfield,Connecticut,06082,United States,,,,\n",
+                encoding="utf-8",
+            )
+            inventory = root / "inventory.csv"
+            inventory.write_text(
+                "name,trade_name,address_1,city,state_province,postal_code,country\n"
+                + "Hop Hill LLC,Hop Hill Brewing Company,12 Main Street Suite 4,Somers,Connecticut,06071-1234,United States\n"
+                + "Old Mill Brewery,,40 Mill Rd,Enfield,Connecticut,06082,United States\n",
+                encoding="utf-8",
+            )
+            report = run_json(script, inventory, root / "dataset")
+        candidates = {item["external"]["record"]["name"]: item for item in report["external_candidates"]}
+        self.assertEqual(0, report["meta"]["external_with_website_count"])
+        self.assertTrue(any("no website" in note for note in report["meta"]["notes"]))
+        self.assertTrue(all(item["review_required"] for item in report["external_candidates"]))
+        hop = candidates["Hop Hill LLC"]
+        self.assertEqual("likely_match", hop["classification"])
+        self.assertEqual("c-1", hop["matches"][0]["dataset"]["record"]["id"])
+        self.assertTrue(any("is open" in flag for flag in hop["review_flags"]))
+        mill = candidates["Old Mill Brewery"]
+        self.assertEqual("likely_match", mill["classification"])
+        self.assertTrue(any("is closed" in flag for flag in mill["review_flags"]))
+
     def test_discovery_does_not_suppress_sparse_siblings(self):
         script = SKILLS / "openbrewerydb-brewery-discovery" / "scripts" / "compare_inventory.py"
         report = run_json(script, FIXTURES / "inventory_sparse.csv", FIXTURES / "dataset")

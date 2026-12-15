@@ -27,4 +27,4 @@ Search snippets, undated directory pages, and a single map status are leads, not
 - Medium: multiple recent independent sources agree, but no current first-party statement exists.
 - Low: one directory, ambiguous location identity, stale evidence, or unresolved conflict.
 
-Closure dates matter. A brewery may announce a future closure while still operating, and an old closure may be followed by reopening under the same or a different identity. Never infer `closed` merely because a website is unavailable.
+Closure dates matter. A brewery may announce a future closure while still operating, and an old closure may be followed by reopening under the same or a different identity. Never infer `closed` merely because a website is unavailable. Never infer it from a license missing from, or lapsed on, a state list either: permits run for a year and outlast closures by months. A closure needs the brewery's own announcement or dated news reporting.

@@ -14,9 +14,9 @@ Use this structure by default. Remove instructional placeholders, but keep every
 
 ## Sources
 
-| Source | Publisher/authority | Published or updated | Retrieved | License/reuse | Scope and limitations |
-|---|---|---|---|---|---|
-| <URL> | <publisher and authority> | <date/unknown> | <date> | <license/terms URL> | <coverage and omissions> |
+| Source | Publisher/authority | Published or updated | Retrieved | License/reuse | Scope and limitations | Can't see (OBDB types) |
+|---|---|---|---|---|---|---|
+| <URL> | <publisher and authority> | <date/unknown> | <date> | <license/terms URL> | <coverage and omissions> | <types outside its license classes or membership> |
 
 ## Methodology
 
@@ -46,6 +46,7 @@ Compared a normalized external inventory against every `data/**/*.csv` source fi
 - **Evidence:** <URLs with dates and what each establishes>
 - **Possible dataset matches:** <record/file or none; explain differences>
 - **Open issue/PR check:** <queries/date; links or none found>
+- **Match review:** <helper classification, review flags, and the reviewer's outcome>
 - **Rationale/unknowns:** <why missing and unresolved facts>
 
 ## Additional locations
@@ -68,7 +69,7 @@ Compared a normalized external inventory against every `data/**/*.csv` source fi
 
 | Entry | Reason | Evidence |
 |---|---|---|
-| <name> | <ineligible/duplicate/out of scope/etc.> | <URLs> |
+| <name> | <ineligible/meadery/home-based (not farm breweries)/duplicate/out of scope/etc.; never a residential address or personal name> | <URLs or license ID> |
 
 ## Addressed
 

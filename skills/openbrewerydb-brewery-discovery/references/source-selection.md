@@ -1,5 +1,7 @@
 # Source selection
 
+For US states, begin with the [State Data Sources](https://github.com/alexjustesen/obdb-skills/wiki/State-Data-Sources) wiki page, which records each state's official licensing source, license classes, coverage gaps, closure leads, and corroborating lists with reuse terms. Verify each entry against the live source before relying on it, and report any entry that is stale or wrong so the page can be corrected.
+
 Evaluate every external inventory before comparison. Record the publisher, URL, jurisdiction/scope, publication or update date, retrieval date, licensing terms, and known omissions.
 
 ## Authority
@@ -13,7 +15,7 @@ Use this general order, while accounting for the fact being verified:
 5. Reputable reporting for openings, closures, moves, ownership changes, and rebrands.
 6. Commercial aggregators, maps, review sites, and user-maintained directories as leads only.
 
-Authority is field-specific. A current brewery site can establish its customer-facing name while a regulator establishes the licensed premises. Guild membership is not proof that every member operates an eligible brewery location.
+Authority is field-specific. A regulator list is the best source for finding breweries, but weak for status: permits run for a year and outlast closures by months, so use it for discovery and confirm closures with the brewery's own posts or dated news. A current brewery site can establish its customer-facing name while a regulator establishes the licensed premises. Guild membership is not proof that every member operates an eligible brewery location.
 
 ## Recency
 
@@ -31,6 +33,10 @@ Authority is field-specific. A current brewery site can establish its customer-f
 - If terms are absent, restrictive, or unclear, do not reproduce the list. Use individual entries only as research leads where permitted and independently verify facts with reusable/primary sources.
 - Do not bypass authentication, robots controls, rate limits, access controls, or technical restrictions.
 - The final report should cite sources and summarize facts; avoid embedding an entire third-party inventory unless its license permits that use.
+
+## Coverage and corroborating lists
+
+Record what each source cannot see. License classes rarely cover every Open Brewery DB type: Connecticut's beer manufacturer permits miss brewpubs, cideries, contract breweries, taprooms, beer gardens, and non-alcoholic brewers. Name the corroborating lists that fill those gaps for the state, such as the state brewers guild directory or a community tracker like CTMQ in Connecticut, and record each list's reuse terms. Most guild and tracker sites carry only a copyright notice; cite their entries as leads and verify them, but do not copy the list.
 
 ## Selection test
 
