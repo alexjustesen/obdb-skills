@@ -65,6 +65,14 @@ Run the helper from this skill directory or by absolute path:
 python3 scripts/compare_inventory.py /path/outside/dataset/inventory.csv /path/to/openbrewerydb
 ```
 
+To avoid writing an inventory file, pipe normalized CSV to stdin:
+
+```bash
+<inventory-producing-command> | python3 scripts/compare_inventory.py - /path/to/openbrewerydb
+```
+
+The helper also accepts named pipes. Output identifies stdin as `<stdin>` and retains CSV row numbers. Unrecognized columns (for example `license_status`, `license_class`, license dates, and notes) are preserved verbatim in each public record's `source_metadata`, separate from canonical `record` fields and matching keys. Inspect this metadata during review; an active or expired license is not evidence of operating status. Do not put personal names or private residential addresses in an inventory or report.
+
 The default reverse scope uses a single city when the inventory contains one city, otherwise exact country/state-province pairs. Override it with `--reverse-scope city|region|country|all` only when the stated audit boundary requires it.
 
 It recursively reads every `data/**/*.csv`, normalizes names, websites, and addresses, and emits JSON to stdout. Redirect output only to a path outside the dataset root if a file is needed:
@@ -74,6 +82,8 @@ python3 scripts/compare_inventory.py /tmp/inventory.csv /path/to/openbrewerydb >
 ```
 
 Review both `external_candidates` and `reverse_unmatched_dataset_records`. Reverse results reveal records present in Open Brewery DB but absent from the external inventory; they are leads for status verification, source-scope differences, or exclusions, never automatic deletions or closures.
+
+Municipal and postal localities can differ. Besides exact-address matching, a record can be represented when its normalized street, postal code, region, and country all agree and its name (including an alternate name) or website host matches exactly. A shared postal code, similar name, or chain website alone is insufficient. Locality differences remain flagged for review, and the helper does not rewrite city values or broaden the selected reverse geographic scope.
 
 **Review every match.** Every candidate carries `review_required: true` and `review_flags`. A `likely_match` is a triage label, not a decision, and a match to an open record still needs confirming: it can be a sibling location, a successor business at the same address, or a namesake. Matches to closed records may be reopenings or new businesses. Record the review outcome for each candidate in the report.
 
