@@ -9,8 +9,10 @@ import json
 import re
 import sys
 import unicodedata
+from contextlib import nullcontext
 from difflib import SequenceMatcher
 from pathlib import Path
+from typing import TextIO
 from urllib.parse import urlsplit
 
 
@@ -46,6 +48,7 @@ FIELD_ALIASES = {
     "source_url": ("source_url",),
     "source_id": ("source_id",),
 }
+KNOWN_HEADERS = {alias for aliases in FIELD_ALIASES.values() for alias in aliases}
 
 
 def text(value: str | None) -> str:
@@ -112,6 +115,12 @@ def normalize_row(row: dict[str, str], source_file: str, row_number: int) -> dic
         names.append(name_key(raw["alternate_name"]))
     return {
         "record": raw,
+        # Keep regulator status, dates, class codes, and notes as evidence, not match keys.
+        "source_metadata": {
+            key.strip(): value
+            for key, value in row.items()
+            if key is not None and key.strip().casefold() not in KNOWN_HEADERS
+        },
         "source_file": source_file,
         "row_number": row_number,
         "keys": {
@@ -130,21 +139,27 @@ def normalize_row(row: dict[str, str], source_file: str, row_number: int) -> dic
 
 
 def read_csv(path: Path, label: str) -> list[dict[str, object]]:
-    records: list[dict[str, object]] = []
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        if not reader.fieldnames:
-            raise ValueError(f"CSV has no header: {path}")
-        if not any(alias in {field.strip().casefold() for field in reader.fieldnames} for alias in FIELD_ALIASES["name"]):
-            raise ValueError(f"CSV has no name column: {path}")
-        for row_number, row in enumerate(reader, start=2):
-            if None in row:
-                raise ValueError(f"row {row_number} has more values than the header: {path}")
-            if not any(value.strip() for value in row.values() if isinstance(value, str)):
-                continue
-            normalized = normalize_row(row, label, row_number)
-            if normalized["record"]["name"]:  # type: ignore[index]
-                records.append(normalized)
+        return read_csv_stream(handle, label)
+
+
+def read_csv_stream(handle: TextIO, label: str) -> list[dict[str, object]]:
+    records: list[dict[str, object]] = []
+    reader = csv.DictReader(handle)
+    if not reader.fieldnames:
+        raise ValueError(f"CSV has no header: {label}")
+    # stdin is already decoded and, unlike utf-8-sig files, can still carry a BOM.
+    reader.fieldnames[0] = reader.fieldnames[0].lstrip("\ufeff")
+    if not any(alias in {field.strip().casefold() for field in reader.fieldnames} for alias in FIELD_ALIASES["name"]):
+        raise ValueError(f"CSV has no name column: {label}")
+    for row_number, row in enumerate(reader, start=2):
+        if None in row:
+            raise ValueError(f"row {row_number} has more values than the header: {label}")
+        if not any(value.strip() for value in row.values() if isinstance(value, str)):
+            continue
+        normalized = normalize_row(row, label, row_number)
+        if normalized["record"]["name"]:  # type: ignore[index]
+            records.append(normalized)
     return records
 
 
@@ -209,6 +224,19 @@ def represents_location(external: dict[str, object], dataset: dict[str, object])
         return True
     if agreement(str(left["street"]), str(right["street"])) and agreement(str(left["city"]), str(right["city"])) and agreement(str(left["region"]), str(right["region"])):
         return True
+    # Municipal and postal localities can differ. Require identity AND the same
+    # street/postal/region/country, not a shared ZIP or a brand's website alone.
+    if left["po_box"] or right["po_box"]:
+        return False
+    exact_identity = (
+        any(agreement(str(a), str(b)) for a in left["names"] for b in right["names"])
+        or agreement(str(left["website"]), str(right["website"]))
+    )
+    if exact_identity and all(
+        agreement(str(left[field]), str(right[field]))
+        for field in ("street", "postal_code", "region", "country")
+    ):
+        return True
     return False
 
 
@@ -231,12 +259,15 @@ def review_flags(external: dict[str, object], dataset: dict[str, object] | None)
             flags.append("matched dataset record is open; confirm it is the same operation, not a sibling or successor")
         if not agreement(str(left["street"]), str(right["street"])):
             flags.append("street address differs or is missing")
+        if left["city"] and right["city"] and left["city"] != right["city"]:
+            flags.append("city/locality differs; verify the published visiting locality")
     return flags
 
 
 def public_record(record: dict[str, object]) -> dict[str, object]:
     return {
         "record": record["record"],
+        "source_metadata": record["source_metadata"],
         "source_file": record["source_file"],
         "row_number": record["row_number"],
     }
@@ -274,7 +305,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Compare a normalized external inventory with every dataset data/**/*.csv file; emit JSON to stdout."
     )
-    parser.add_argument("inventory_csv", type=Path, help="Normalized external inventory CSV")
+    parser.add_argument("inventory_csv", help="Normalized external inventory CSV, or - for stdin")
     parser.add_argument("dataset_root", type=Path, help="Root of the Open Brewery DB dataset checkout")
     parser.add_argument(
         "--candidate-threshold",
@@ -300,10 +331,11 @@ def main() -> int:
     if args.max_matches < 1:
         raise ValueError("--max-matches must be at least 1")
 
-    inventory_path = args.inventory_csv.expanduser().resolve()
+    inventory_path = None if args.inventory_csv == "-" else Path(args.inventory_csv).expanduser().resolve()
+    inventory_label = str(inventory_path) if inventory_path is not None else "<stdin>"
     dataset_root = args.dataset_root.expanduser().resolve()
     data_root = dataset_root / "data"
-    if not inventory_path.is_file():
+    if inventory_path is not None and not (inventory_path.is_file() or inventory_path.is_fifo()):
         raise ValueError(f"inventory CSV not found: {inventory_path}")
     if not data_root.is_dir():
         raise ValueError(f"dataset data directory not found: {data_root}")
@@ -312,9 +344,14 @@ def main() -> int:
     if not source_paths:
         raise ValueError(f"no source CSVs found under: {data_root}")
 
-    external = read_csv(inventory_path, str(inventory_path))
+    inventory_context = (
+        inventory_path.open("r", encoding="utf-8-sig", newline="")
+        if inventory_path is not None else nullcontext(sys.stdin)
+    )
+    with inventory_context as handle:
+        external = read_csv_stream(handle, inventory_label)
     if not external:
-        raise ValueError(f"inventory CSV has no brewery records: {inventory_path}")
+        raise ValueError(f"inventory CSV has no brewery records: {inventory_label}")
     dataset: list[dict[str, object]] = []
     for path in source_paths:
         dataset.extend(read_csv(path, str(path.relative_to(dataset_root))))
@@ -365,6 +402,7 @@ def main() -> int:
         "Every match requires human review, including likely matches and matches to open records.",
         "Reverse unmatched records may reflect external-source scope and are not deletion recommendations.",
         "Reverse results use exact country/region/city tuples and the selected reverse scope.",
+        "Location representation also allows exact street/postal/region/country plus exact name or website when localities differ; review is still required.",
     ]
     if website_share < 0.5:
         notes.append(
@@ -373,7 +411,7 @@ def main() -> int:
         )
     result = {
         "meta": {
-            "inventory_csv": str(inventory_path),
+            "inventory_csv": inventory_label,
             "dataset_root": str(dataset_root),
             "source_csv_count": len(source_paths),
             "external_record_count": len(external),
